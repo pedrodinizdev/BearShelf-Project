@@ -4,7 +4,7 @@ Este arquivo resume o estado atual do BearShelf. A ideia é facilitar a retomada
 
 ## Visão geral
 
-O BearShelf é uma biblioteca digital. O backend está sendo feito com Java 21, Spring Boot, Spring Data JPA e PostgreSQL.
+O BearShelf é uma biblioteca digital. O backend está sendo feito com Java 21, Spring Boot, Spring Data JPA e PostgreSQL. As capas dos livros ficam no Supabase Storage.
 
 O banco está dividido nas seguintes partes:
 
@@ -15,7 +15,7 @@ O banco está dividido nas seguintes partes:
 - `Biblioteca`: livros salvos por cada usuário;
 - `Leitura`: progresso de leitura de cada usuário.
 
-O modelo completo está em [`database/schema.sql`](../database/schema.sql). Os diagramas conceitual e lógico estão nesta mesma pasta.
+O modelo base está em [`database/schema.sql`](../database/schema.sql). Os diagramas conceitual e lógico estão nesta mesma pasta.
 
 ## Organização do backend
 
@@ -23,6 +23,7 @@ O código Java fica em `src/main/java/com/BearShelf/projeto` e segue esta separa
 
 ```text
 controller/  rotas HTTP e leitura dos dados da requisição
+config/      configuração de integrações externas, como o cliente S3
 dto/         formatos usados na entrada e na resposta da API
 entity/      mapeamento das tabelas com JPA
 repository/  acesso aos dados com Spring Data
@@ -36,6 +37,12 @@ requisição -> controller -> service -> repository -> banco
 ```
 
 As validações ficam no service. O controller deve se limitar às rotas, aos códigos HTTP e à chamada do service.
+
+No envio de capas, o fluxo também passa pelo Object Store:
+
+```text
+requisição -> controller -> LivroService -> CapaService -> S3Client -> Supabase Storage
+```
 
 ## O que já está implementado
 
@@ -98,6 +105,7 @@ O CRUD de Livro está implementado:
 | `GET` | `/livro` | Lista os livros com autores e categorias |
 | `GET` | `/livro/{id}` | Busca um livro pelo ID |
 | `POST` | `/livro` | Cadastra um livro com autores e categorias existentes |
+| `POST` | `/livro/{id}/capa` | Envia ou substitui a capa do livro |
 | `PUT` | `/livro/{id}` | Atualiza todos os dados de um livro |
 | `PATCH` | `/livro/{id}` | Atualiza somente os dados enviados |
 | `DELETE` | `/livro/{id}` | Exclui um livro e suas associações |
@@ -126,7 +134,7 @@ Regras atuais:
 
 O relacionamento é unidirecional no Java: Livro possui conjuntos de autores e categorias. As tabelas `Livro_Autor` e `Livro_Categoria` guardam essas associações no banco.
 
-Após o cadastro, a API devolve um `LivroResponse` com o ID gerado e resumos dos autores e categorias.
+Após o cadastro, a API devolve um `LivroResponse` com o ID gerado, o caminho da capa e resumos dos autores e categorias. `caminhoCapa` fica nulo enquanto o livro não tiver uma imagem.
 
 O `PUT` recebe o mesmo formato do cadastro. Como é uma atualização completa, todos os campos devem ser enviados. Os autores e as categorias informados substituem as associações anteriores do livro. O ID do livro não muda.
 
@@ -138,12 +146,37 @@ Na exclusão, o JPA remove as linhas correspondentes de `Livro_Autor` e `Livro_C
 
 Biblioteca e Leitura já estão mapeadas no Java. Como as duas possuem chaves estrangeiras para Livro, o PostgreSQL continua impedindo que um Livro global seja excluído enquanto houver dados de usuários relacionados a ele. Nesse caso, a API retorna `409`.
 
+### Capas dos livros e Object Store
+
+As imagens não são gravadas no PostgreSQL. O arquivo fica no bucket público `capas-livros`, no Supabase Storage, e a tabela `livro` guarda somente o texto da coluna `caminho_capa`.
+
+Para o livro de ID 23, por exemplo, o objeto é salvo com a chave:
+
+```text
+livros/23/capa
+```
+
+Usar sempre a mesma chave permite substituir a capa sem criar vários arquivos para o mesmo livro.
+
+O acesso ao Storage usa o protocolo S3, conforme pedido na atividade de Banco de Dados II. S3 foi criado pela AWS e o SDK Java usado no projeto vem da AWS, mas os arquivos não ficam na AWS. O `endpointOverride` aponta o cliente para o Supabase, que aceita os mesmos comandos do protocolo.
+
+As responsabilidades ficaram separadas assim:
+
+- `ObjectStoreS3Config` lê endpoint, região e chaves das propriedades e cria um `S3Client` pronto para uso;
+- `CapaService` valida o arquivo, monta o `PutObjectRequest` e chama `putObject` para fazer o upload;
+- `LivroService` confirma que o livro existe, chama `CapaService` e salva o caminho retornado;
+- `LivrosController` expõe a rota HTTP usada pelo Swagger ou por outro cliente.
+
+O endpoint recebe `multipart/form-data`, porque o corpo contém um arquivo em vez de um JSON comum. São aceitas imagens JPEG, PNG e WebP de até 5 MB. Arquivo vazio, formato não permitido ou tamanho acima do limite retorna `400`.
+
+O upload foi validado pelo Swagger. A requisição retornou `200`, o caminho apareceu no `LivroResponse` e o objeto foi conferido no bucket do Supabase.
+
 ## Decisões atuais
 
 - Os endpoints usam os nomes das entidades no singular, como `/autor`, `/categoria`, `/livro`, `/usuario`, `/biblioteca` e `/leitura`.
 - Cadastro e atualização recebem DTOs, em vez de receber diretamente as entidades JPA.
 - As respostas de Livro usam DTOs para controlar os dados devolvidos no JSON.
-- As entidades usam os nomes de tabelas e colunas que já existem em `schema.sql`.
+- As entidades seguem os nomes de tabelas e colunas em português usados pelo banco.
 - Livro poderá ter mais de um autor e mais de uma categoria.
 - O cadastro de Livro informa IDs de autores e categorias já cadastrados. O service busca e valida esses registros.
 - Autor e Categoria não possuem coleções de livros. Pesquisas de livros por autor ou categoria partirão do `LivroRepository`.
@@ -153,6 +186,8 @@ Biblioteca e Leitura já estão mapeadas no Java. Como as duas possuem chaves es
 - Excluir um Livro remove somente o Livro e suas linhas em `Livro_Autor` e `Livro_Categoria`.
 - Excluir um Livro global não apaga Biblioteca ou Leitura de usuários. Esses registros impedem a exclusão do Livro relacionado.
 - Remover um livro da Biblioteca pessoal apaga também o progresso de Leitura daquele usuário e daquele livro. O Livro global e os dados dos outros usuários permanecem.
+- A capa fica no Supabase Storage e o PostgreSQL guarda somente sua chave em `livro.caminho_capa`.
+- As credenciais do banco e do S3 são fornecidas por variáveis de ambiente na configuração de execução.
 - Os scripts da pasta `database` são a referência do banco, mas não são executados automaticamente pela aplicação como migrations.
 
 ### Usuario
@@ -314,8 +349,10 @@ Os métodos de escrita usam `@Transactional`, para que a operação seja desfeit
 
 ## Cuidados ao trabalhar no projeto
 
-- Não versionar `src/main/resources/application.properties`, pois ele contém as credenciais locais.
+- Não colocar senhas ou chaves diretamente nos arquivos versionados.
+- `src/main/resources/application.properties` continua local e usa referências para variáveis de ambiente.
 - Usar `application.example.properties` como modelo de configuração.
+- Para executar pela IDE, configurar `DB_URL`, `DB_USER`, `DB_PASSWORD`, `STORAGE_S3_ENDPOINT`, `STORAGE_S3_REGION`, `STORAGE_S3_ACCESS_KEY`, `STORAGE_S3_SECRET_KEY` e `STORAGE_S3_BUCKET` em `Spring Boot -> ProjetoApplication`.
 - Conferir `git status` antes de alterar arquivos para não sobrescrever trabalho de outra pessoa.
 - Mudanças no schema ou no seed devem ser combinadas com a equipe antes de serem executadas no banco compartilhado.
 - Sempre que uma decisão estrutural mudar, atualizar este guia no mesmo commit.

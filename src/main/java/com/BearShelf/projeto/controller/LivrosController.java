@@ -6,7 +6,9 @@ import com.BearShelf.projeto.dto.LivroCadastroRequest;
 import com.BearShelf.projeto.dto.LivroResponse;
 import com.BearShelf.projeto.service.LivroService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -34,6 +36,17 @@ public class LivrosController {
     @ResponseStatus(HttpStatus.CREATED)
     public LivroResponse adicionarLivro(@RequestBody LivroCadastroRequest dados) {
         return service.cadastrarLivro(dados);
+    }
+
+    @PostMapping(
+            value = "/{id}/capa",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    public LivroResponse adicionarCapa(
+            @PathVariable int id,
+            @RequestParam("arquivo") MultipartFile arquivo) {
+
+        return service.adicionarCapa(id, arquivo);
     }
 
     // PUT
