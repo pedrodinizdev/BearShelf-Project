@@ -34,6 +34,9 @@ public class Livro {
     @Column(name = "total_paginas")
     private Integer totalPaginas;
 
+    @Column(name = "caminho_capa", length = 500)
+    private String caminhoCapa;
+
     @ManyToMany
     @JoinTable(
             name = "livro_autor",
@@ -97,6 +100,8 @@ public class Livro {
         return categorias;
     }
 
+    public String getCaminhoCapa() { return caminhoCapa; }
+
     public void atualizarDados(
             String titulo,
             Integer anoPublicacao,
@@ -111,5 +116,9 @@ public class Livro {
         this.totalPaginas = totalPaginas;
         this.autores = new HashSet<>(autores);
         this.categorias = new HashSet<>(categorias);
+    }
+
+    public void atualizarCapa(String caminhoCapa) {
+        this.caminhoCapa = caminhoCapa;
     }
 }

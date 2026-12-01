@@ -8,6 +8,7 @@ public record LivroResponse(
         Integer anoPublicacao,
         String descricao,
         Integer totalPaginas,
+        String caminhoCapa,
         Set<AutorResumoResponse> autores,
         Set<CategoriaResumoResponse> categorias) {
 }

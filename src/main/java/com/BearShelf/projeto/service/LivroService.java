@@ -11,6 +11,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.*;
@@ -21,15 +22,18 @@ public class LivroService {
     private final LivroRepository livroRepository;
     private final AutorRepository autorRepository;
     private final CategoriaRepository categoriaRepository;
+    private final CapaService capaService;
 
     public LivroService(
             LivroRepository livroRepository,
             AutorRepository autorRepository,
-            CategoriaRepository categoriaRepository) {
+            CategoriaRepository categoriaRepository,
+            CapaService capaService) {
 
         this.livroRepository = livroRepository;
         this.autorRepository = autorRepository;
         this.categoriaRepository = categoriaRepository;
+        this.capaService = capaService;
     }
 
     // Post. Valida os dados, relaciona autores e categorias e salva o livro
@@ -170,6 +174,7 @@ public class LivroService {
                 livro.getAnoPublicacao(),
                 livro.getDescricao(),
                 livro.getTotalPaginas(),
+                livro.getCaminhoCapa(),
                 autores,
                 categorias
         );
@@ -288,6 +293,26 @@ public class LivroService {
             );
         }
     }
+
+    // envia a imagem e guarda o caminho no livro.
+    @Transactional
+    public LivroResponse adicionarCapa(int id, MultipartFile arquivo) {
+        Livro livro = livroRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Livro não encontrado"
+                ));
+
+        String caminho = capaService.salvarCapa(id, arquivo);
+
+        livro.atualizarCapa(caminho);
+
+        Livro livroSalvo = livroRepository.save(livro);
+
+        return criarResponse(livroSalvo);
+    }
+
+
 
 
 }
