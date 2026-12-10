@@ -1,5 +1,6 @@
 package com.BearShelf.projeto.dto;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 
 public record LeituraResponse(
@@ -8,5 +9,7 @@ public record LeituraResponse(
         String titulo,
         int paginaAtual,
         int totalPaginas,
-        LocalDateTime ultimoAcesso) {
+        LocalDateTime ultimoAcesso) implements Serializable{
+
+        private static final long serialVersionUID = 1L;
 }
