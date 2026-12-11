@@ -11,6 +11,10 @@ import com.BearShelf.projeto.entity.Livro;
 import com.BearShelf.projeto.repository.BibliotecaRepository;
 import com.BearShelf.projeto.repository.LeituraRepository;
 import com.BearShelf.projeto.repository.UsuarioRepository;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +42,7 @@ public class LeituraService {
     }
 
     // POST
+    @CacheEvict(value = "leiturasPorUsuario", key = "#dados.usuarioId")
     @Transactional
     public LeituraResponse iniciarLeitura(
             LeituraCadastroRequest dados) {
@@ -92,6 +97,7 @@ public class LeituraService {
     }
 
     // get
+    @Cacheable(value = "leiturasPorUsuario", key = "#usuarioId")
     @Transactional(readOnly = true)
     public List<LeituraResponse> listarLeituras(int usuarioId) {
         if (!usuarioRepository.existsById(usuarioId)) {
@@ -113,6 +119,10 @@ public class LeituraService {
         return respostas;
     }
 
+    @Cacheable(
+            value = "leituraUnica",
+            key = "#usuarioId + '_' + #livroId"
+    )
     @Transactional(readOnly = true)
     public LeituraResponse buscarLeitura(
             int usuarioId,
@@ -130,6 +140,10 @@ public class LeituraService {
     }
 
     // Patch
+    @Caching(
+            put = @CachePut(value = "leituraUnica", key = "#usuarioId + '_' + #livroId"),
+            evict = @CacheEvict(value = "leiturasPorUsuario", key = "#usuarioId")
+    )
     @Transactional
     public LeituraResponse atualizarProgresso(
             int usuarioId,
@@ -160,6 +174,10 @@ public class LeituraService {
     }
 
     // DEL
+    @Caching(evict = {
+            @CacheEvict(value = "leiturasPorUsuario", key = "#usuarioId"),
+            @CacheEvict(value = "leituraUnica", key = "#usuarioId + '_' + #livroId")
+    })
     @Transactional
     public void removerLeitura(int usuarioId, int livroId) {
         LeituraId id = new LeituraId(usuarioId, livroId);
