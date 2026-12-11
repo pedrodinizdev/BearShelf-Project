@@ -6,6 +6,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -32,6 +33,7 @@ public class AutorService {
     }
 
     // Post. valida os dados e cadastra um autor
+    @Transactional
     public Autor cadastrarAutor(String nome, String nacionalidade) {
         String nomeTratado = validarNome(nome);
         String nacionalidadeTratada = tratarNacionalidade(nacionalidade);
@@ -41,6 +43,7 @@ public class AutorService {
     }
 
     // Put. Valida e substitui os dados do autor
+    @Transactional
     public Autor atualizarAutor(int id, String nome, String nacionalidade) {
         Autor autor = buscarAutor(id);
         String nomeTratado = validarNome(nome);
@@ -51,11 +54,14 @@ public class AutorService {
     }
 
     // DEL. Exclui o autor se não houver restrição no banco
+    @Transactional
     public void deletarAutor(int id) {
+    
         Autor autor = buscarAutor(id);
 
         try {
             repository.delete(autor);
+            repository.flush(); // Força a execução imediata da exclusão para capturar possiveies erros de integridade  referencial no banco
         } catch (DataIntegrityViolationException erro) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,

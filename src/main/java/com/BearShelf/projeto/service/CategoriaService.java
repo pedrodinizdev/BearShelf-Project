@@ -5,6 +5,7 @@ import com.BearShelf.projeto.repository.CategoriaRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -31,6 +32,7 @@ public class CategoriaService {
     }
 
     // post. Valida o nome e cadastra uma categoria.
+    @Transactional
     public Categoria cadastrarCategoria(String nome) {
         if (nome == null || nome.isBlank()) {
             throw new ResponseStatusException(
@@ -50,6 +52,7 @@ public class CategoriaService {
     }
 
     // Put. Valida e substitui o nome da categoria
+    @Transactional
     public Categoria atualizarCategoria(int id, String nome) {
         Categoria categoria = buscarCategoria(id);
 
@@ -75,11 +78,13 @@ public class CategoriaService {
     }
 
     // DEl. Exclui a categoria se não houver restrição no banco.
+    @Transactional
     public void deletarCategoria(int id) {
         Categoria categoria = buscarCategoria(id);
 
         try {
             repository.delete(categoria);
+            repository.flush(); // Força a exucusão imediata da exclusão para capturar possiveis erros de integridade referencial no banco
         } catch (DataIntegrityViolationException erro) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Não foi possível excluir a categoria por restrição do banco.", erro);
