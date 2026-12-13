@@ -168,7 +168,7 @@ public class LeituraService {
                 LocalDateTime.now()
         );
 
-        Leitura leituraSalva = leituraRepository.save(leitura);
+        Leitura leituraSalva = leituraRepository.saveAndFlush(leitura);
 
         return criarResponse(leituraSalva);
     }

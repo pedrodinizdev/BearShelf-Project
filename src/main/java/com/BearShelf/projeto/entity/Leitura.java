@@ -7,6 +7,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.time.LocalDateTime;
 
@@ -32,6 +33,11 @@ public class Leitura {
 
     @Column(name = "ultimo_acesso")
     private LocalDateTime ultimoAcesso;
+
+    @Version
+    @Column(name = "versao", nullable = false)
+    private Long versao;
+
 
     protected Leitura() {
     }
@@ -80,4 +86,9 @@ public class Leitura {
         this.paginaAtual = paginaAtual;
         this.ultimoAcesso = ultimoAcesso;
     }
+    
+    public Long getVersao() {
+        return versao;
+    }
+
 }

@@ -278,6 +278,8 @@ public class LivroService {
         return criarResponse(livroSalvo);
     }
 
+ 
+    @Transactional
     public void deletarLivro(int id) {
         Livro livro = livroRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException
